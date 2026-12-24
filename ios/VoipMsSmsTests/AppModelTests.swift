@@ -159,6 +159,19 @@ private func wait(until condition: () async -> Bool) async throws {
         #expect(model.syncError == nil)
     }
 
+    @Test func backgroundChecksAreRecorded() async throws {
+        let server = FakeVoipMs()
+        await server.add(1, "While you were away")
+        let model = await makeModel(server)
+        #expect(await model.checkInBackground(.refresh))
+        await server.failSyncs(with: .unreachable("offline"))
+        #expect(await !model.checkInBackground(.processing))
+        #expect(model.settings.backgroundChecks.map(\.trigger) == [.processing, .refresh])
+        #expect(model.settings.backgroundChecks.map(\.newMessages) == [0, 1])
+        #expect(model.settings.backgroundChecks.map { $0.problem == nil } == [false, true])
+        #expect(model.conversations.map(\.unreadCount) == [1])
+    }
+
     @Test func demoHasSomethingToShow() async {
         let services = Demo.services()
         await Demo.fill(services)

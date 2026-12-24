@@ -77,6 +77,8 @@ final class AppModel {
     @ObservationIgnored private var hasAskedForPermissions = false
     @ObservationIgnored private var messageLimit = pageSize
     @ObservationIgnored private var reloadCount = 0
+    /// How many messages the last sync added.
+    @ObservationIgnored private var lastAdded = 0
     @ObservationIgnored private var syncTask: Task<Bool, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var sendTask: Task<Void, Never>?
@@ -353,6 +355,7 @@ final class AppModel {
                 settings.lastSync = startedAt
             }
             syncError = nil
+            lastAdded = added.count
             if !added.isEmpty || isFirst { Log.info("Sync added \(added.count) messages") }
             await reload()
             if !isFirst, !everything { await notify(about: added) }
@@ -385,15 +388,25 @@ final class AppModel {
         }
     }
 
-    /// Called when iOS wakes the app to check for messages.
-    func checkInBackground() async -> Bool {
+    /// Called when iOS wakes the app to check for messages. Returns whether it worked.
+    func checkInBackground(_ trigger: BackgroundCheck.Trigger) async -> Bool {
+        let date = Date.now
         await start()
-        guard screen == .ready else { return false }
-        let succeeded = await sync()
-        settings.backgroundChecks = Array(([BackgroundCheck(date: .now, succeeded: succeeded)] + settings.backgroundChecks).prefix(10))
-        Log.info("Background check \(succeeded ? "finished" : "failed")")
+        guard screen != .signedOut else { return true }
+        var problem: String?
+        lastAdded = 0
+        if screen != .ready {
+            problem = "The iPad hasn't been unlocked since it started"
+        } else if await !sync() {
+            problem = syncError ?? "Ran out of time"
+        }
+        let check = BackgroundCheck(
+            date: date, trigger: trigger, seconds: Date.now.timeIntervalSince(date), newMessages: lastAdded, problem: problem
+        )
+        settings.backgroundChecks = Array(([check] + settings.backgroundChecks).prefix(20))
+        Log.info("Background check (\(trigger.rawValue)) took \(String(format: "%.1f", check.seconds)) s, \(check.newMessages) new, \(problem ?? "OK")")
         Log.save()
-        return succeeded
+        return problem == nil
     }
 
     // MARK: - Sending

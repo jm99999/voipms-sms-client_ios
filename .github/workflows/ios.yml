@@ -40,13 +40,19 @@ jobs:
           xcrun simctl list devices available
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | test("iPad"))] | (map(select(.name | test("Pro 13|Air 13"))) + .)[0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
+          # Starts in the background while the app is being built.
           xcrun simctl boot "$udid"
-      - name: Test
+      - name: Build
+        timeout-minutes: 15
         run: |
-          xcodebuild test -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E "error:|warning:.*VoipMsSms|✘|✔|Test run|TEST (SUCC|FAIL)|Testing failed" 
+          xcodebuild build-for-testing -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E "error:|warning:.*VoipMsSms|BUILD"
+      - name: Wait for the simulator
+        timeout-minutes: 10
+        run: xcrun simctl bootstatus "$UDID"
       - name: Screenshots
+        timeout-minutes: 8
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/VoipMsSms.app"
@@ -65,6 +71,14 @@ jobs:
         with:
           name: screenshots
           path: ${{ runner.temp }}/shots
+      - name: Test
+        if: success() || failure()
+        timeout-minutes: 12
+        run: |
+          xcodebuild test-without-building -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 60 \
+            2>&1 | tee -a "$RUNNER_TEMP/build.log" | grep --line-buffered -E "error:|✘|✔|◇|Test run|TEST|Testing failed"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

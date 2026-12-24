@@ -13,9 +13,18 @@ nonisolated struct NumberSettings: Codable, Equatable, Identifiable, Sendable {
     var title: String { name.isEmpty ? PhoneNumber.formatted(did) : name }
 }
 
-nonisolated struct BackgroundCheck: Codable, Equatable, Sendable {
+/// What happened in one background check. A few are kept, so the settings can show how often iOS lets the
+/// app run.
+nonisolated struct BackgroundCheck: Codable, Equatable, Identifiable, Sendable {
+    enum Trigger: String, Codable, Sendable { case refresh, processing, manual }
+
     var date: Date
-    var succeeded: Bool
+    var trigger: Trigger
+    var seconds: Double
+    var newMessages: Int
+    /// Nil if it worked.
+    var problem: String?
+    var id: Date { date }
 }
 
 nonisolated struct AccountSettings: Codable, Equatable, Sendable {

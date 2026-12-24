@@ -117,10 +117,17 @@ struct SettingsView: View {
             }
             Toggle("Check in the background", isOn: $model.backgroundRefreshEnabled)
                 .onChange(of: model.backgroundRefreshEnabled) { _, enabled in BackgroundRefresh.schedule(enabled: enabled) }
+            Button("Run a Background Check Now") { Task { _ = await model.checkInBackground(.manual) } }
+                .disabled(model.isSyncing)
             if !model.settings.backgroundChecks.isEmpty {
-                DisclosureGroup("Recent background checks") {
-                    ForEach(model.settings.backgroundChecks, id: \.date) { check in
-                        LabeledContent(check.date.formatted(date: .abbreviated, time: .shortened), value: check.succeeded ? "OK" : "Failed")
+                DisclosureGroup("Recent checks") {
+                    ForEach(model.settings.backgroundChecks) { check in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(check.date.formatted(date: .abbreviated, time: .shortened)) · \(Self.name(check.trigger))")
+                            Text(check.problem ?? "OK, \(check.newMessages) new, \(check.seconds.formatted(.number.precision(.fractionLength(1)))) s")
+                                .font(.footnote)
+                                .foregroundStyle(check.problem == nil ? Color.secondary : .red)
+                        }
                     }
                 }
             }
@@ -128,6 +135,14 @@ struct SettingsView: View {
             Text("Notifications")
         } footer: {
             Text("Texts arrive within about 20 seconds while the app is open. In the background iOS decides when the app may check, from every 15 minutes to every few hours. If you close the app in the app switcher, it doesn't check until you open it again.")
+        }
+    }
+
+    private static func name(_ trigger: BackgroundCheck.Trigger) -> String {
+        switch trigger {
+        case .refresh: "woken by iOS"
+        case .processing: "woken by iOS while idle"
+        case .manual: "by hand"
         }
     }
 
