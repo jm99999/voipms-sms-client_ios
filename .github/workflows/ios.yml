@@ -14,6 +14,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash # Stops at the first failure, also in the middle of a pipe.
+    working-directory: ios
+
 jobs:
   core:
     name: Core tests
@@ -21,4 +26,78 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: swift test --package-path ios/Core
+      - run: swift test --package-path Core
+
+  app:
+    name: App tests and screenshots
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pick an iPad
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | test("iPad"))] | (map(select(.name | test("Pro 13|Air 13"))) + .)[0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+      - name: Test
+        run: |
+          xcodebuild test -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E "error:|warning:.*VoipMsSms|✘|✔|Test run|TEST (SUCC|FAIL)|Testing failed" 
+      - name: Screenshots
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/VoipMsSms.app"
+          id=com.jm99999.voipms-sms
+          for screen in conversation newMessage settings signIn; do
+            xcrun simctl launch --terminate-running-process "$UDID" $id -demo YES -demoScreen $screen
+            sleep 12
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/$screen.png"
+          done
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl launch --terminate-running-process "$UDID" $id -demo YES -demoScreen conversation
+          sleep 12
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/dark.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+
+  ipa:
+    name: Unsigned .ipa
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build without signing
+        run: |
+          xcodebuild build -project VoipMsSms.xcodeproj -scheme VoipMsSms -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E "error:|warning:.*VoipMsSms|BUILD"
+      - name: Package .ipa
+        run: |
+          app="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/VoipMsSms.app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry VoipMsSms-unsigned.ipa Payload)
+          ls -lh "$RUNNER_TEMP/ipa"/*.ipa
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' -c 'Print MinimumOSVersion' -c 'Print UIDeviceFamily' -c 'Print UIBackgroundModes' "$app/Info.plist"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VoipMsSms-unsigned
+          path: ${{ runner.temp }}/ipa/VoipMsSms-unsigned.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log

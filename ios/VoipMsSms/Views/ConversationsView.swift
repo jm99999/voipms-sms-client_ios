@@ -1,0 +1,225 @@
+import SwiftUI
+import VoipMsCore
+
+struct ConversationsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isWriting = Demo.isOn && DemoScreen.name == "newMessage"
+    @State private var isShowingSettings = Demo.isOn && DemoScreen.name == "settings"
+    @State private var toDelete: Conversation?
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationSplitView {
+            List(selection: $model.selection) {
+                ForEach(model.conversations) { conversation in
+                    ConversationRow(conversation: conversation)
+                        .tag(conversation.id)
+                        .contextMenu { actions(for: conversation) }
+                        .swipeActions(edge: .trailing) {
+                            Button("Delete", systemImage: "trash") { toDelete = conversation }.tint(.red)
+                            archiveButton(for: conversation).tint(.indigo)
+                        }
+                        .swipeActions(edge: .leading) { readButton(for: conversation).tint(.blue) }
+                }
+            }
+            .listStyle(.plain)
+            .overlay { placeholder }
+            .refreshable { await model.sync() }
+            .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
+            .navigationTitle(title)
+            .searchable(text: $model.searchText, placement: .sidebar, prompt: "Names, numbers and messages")
+            .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 420)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { menu }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("New Message", systemImage: "square.and.pencil") { isWriting = true }
+                        .keyboardShortcut("n")
+                        .disabled(model.settings.shownNumbers.isEmpty)
+                }
+            }
+        } detail: {
+            // A new stack for each conversation, so a draft or a scroll position can never carry over.
+            NavigationStack {
+                if let id = model.selection {
+                    ThreadView(id: id).id(id)
+                } else {
+                    ContentUnavailableView(
+                        "No Conversation Selected", systemImage: "bubble.left.and.bubble.right",
+                        description: Text("Choose one from the list, or start a new message.")
+                    )
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .sheet(isPresented: $isWriting) { NewMessageSheet() }
+        .sheet(isPresented: $isShowingSettings) { SettingsView() }
+        .confirmationDialog(
+            "Delete this conversation?", isPresented: Binding { toDelete != nil } set: { if !$0 { toDelete = nil } },
+            titleVisibility: .visible, presenting: toDelete
+        ) { conversation in
+            Button("Delete", role: .destructive) { Task { await model.deleteConversation(conversation.id) } }
+        } message: { _ in
+            Text("It's deleted on this device. VoIP.ms keeps its copy.")
+        }
+    }
+
+    private var title: String {
+        if let did = model.onlyDID, let number = model.number(did) { return number.title }
+        return model.folder.rawValue
+    }
+
+    private var menu: some View {
+        @Bindable var model = model
+        return Menu("Filters and Settings", systemImage: "ellipsis.circle") {
+            Picker("Show", selection: $model.folder) {
+                Label("Messages", systemImage: "tray").tag(AppModel.Folder.inbox)
+                Label("Archived", systemImage: "archivebox").tag(AppModel.Folder.archived)
+            }
+            if model.settings.shownNumbers.count > 1 {
+                Picker("Number", selection: $model.onlyDID) {
+                    Text("All Numbers").tag(String?.none)
+                    ForEach(model.settings.shownNumbers) { Text($0.title).tag(Optional($0.did)) }
+                }
+            }
+            Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
+                .keyboardShortcut(",")
+        }
+    }
+
+    // MARK: - Actions
+
+    @ViewBuilder
+    private func actions(for conversation: Conversation) -> some View {
+        readButton(for: conversation)
+        archiveButton(for: conversation)
+        Button("Copy Number", systemImage: "doc.on.doc") { UIPasteboard.general.string = conversation.id.contact }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) { toDelete = conversation }
+    }
+
+    @ViewBuilder
+    private func readButton(for conversation: Conversation) -> some View {
+        if conversation.unreadCount > 0 {
+            Button("Mark as Read", systemImage: "envelope.open") { Task { await model.markRead(conversation.id) } }
+        } else if conversation.message != nil {
+            Button("Mark as Unread", systemImage: "envelope.badge") { Task { await model.markUnread(conversation.id) } }
+        }
+    }
+
+    private func archiveButton(for conversation: Conversation) -> some View {
+        Button(conversation.isArchived ? "Unarchive" : "Archive", systemImage: conversation.isArchived ? "tray.and.arrow.up" : "archivebox") {
+            Task { await model.setArchived(!conversation.isArchived, conversation.id) }
+        }
+    }
+
+    // MARK: - Status
+
+    @ViewBuilder
+    private var placeholder: some View {
+        if model.conversations.isEmpty, model.hasLoadedConversations {
+            if !model.searchText.isEmpty {
+                ContentUnavailableView.search(text: model.searchText)
+            } else if model.settings.numbers.isEmpty {
+                ContentUnavailableView {
+                    Label("No Numbers to Text With", systemImage: "phone.badge.waveform")
+                } description: {
+                    Text("None of the numbers on your account has SMS turned on. Turn it on at VoIP.ms under DID Numbers > Manage DIDs.")
+                } actions: {
+                    Button("Check Again") { Task { await model.refreshNumbers() } }
+                }
+            } else if model.historyProgress == nil {
+                ContentUnavailableView(
+                    model.folder == .inbox ? "No Messages" : "Nothing Archived", systemImage: "message",
+                    description: Text(model.folder == .inbox ? "New conversations appear here." : "Archived conversations appear here.")
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var statusBar: some View {
+        if let progress = model.historyProgress {
+            ProgressView(value: progress) {
+                Text("Downloading messages since \(model.settings.startDate.formatted(date: .abbreviated, time: .omitted))…")
+                    .font(.footnote)
+            }
+            .padding(12)
+            .background(.bar)
+        } else if let error = model.syncError {
+            HStack(alignment: .firstTextBaseline) {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                Spacer()
+                Button("Retry") { Task { await model.sync() } }.disabled(model.isSyncing)
+            }
+            .font(.footnote)
+            .padding(12)
+            .background(.bar)
+        }
+    }
+}
+
+private struct ConversationRow: View {
+    @Environment(AppModel.self) private var model
+    let conversation: Conversation
+
+    private var isUnread: Bool { conversation.unreadCount > 0 }
+
+    var body: some View {
+        let title = model.contacts.title(for: conversation.id.contact)
+        HStack(spacing: 12) {
+            AvatarView(title: title, number: conversation.id.contact)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(title)
+                        .font(.body.weight(isUnread ? .semibold : .regular))
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let date = conversation.message?.date {
+                        Text(Self.time(date))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    if isUnread {
+                        Circle().fill(Style.outgoingBubble).frame(width: 9, height: 9)
+                    }
+                }
+                preview
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                if model.settings.shownNumbers.count > 1, model.onlyDID == nil, let number = model.number(conversation.id.did) {
+                    Text(number.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(.quaternary, in: Capsule())
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isUnread ? "Unread" : "")
+    }
+
+    private var preview: Text {
+        // While searching, the text shows why the conversation is in the list.
+        if let draft = conversation.draft, model.selection != conversation.id, model.searchText.isEmpty {
+            return Text("\(Text("Draft:").foregroundStyle(.red)) \(draft)")
+        }
+        guard let message = conversation.message else { return Text(conversation.draft ?? "") }
+        if message.status == .notSent {
+            return Text("\(Text("Not sent:").foregroundStyle(.red)) \(message.summary)")
+        }
+        return Text(message.isIncoming ? message.summary : "You: \(message.summary)")
+    }
+
+    private static func time(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDate(date, equalTo: .now, toGranularity: .year) { return date.formatted(.dateTime.month(.abbreviated).day()) }
+        return date.formatted(.dateTime.year().month(.abbreviated).day())
+    }
+}
