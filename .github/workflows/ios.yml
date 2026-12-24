@@ -1,0 +1,24 @@
+name: iPad app
+
+# Tests the app and builds an unsigned .ipa. Signing happens off GitHub, so no certificate or
+# provisioning profile is stored here.
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core tests
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test --package-path ios/Core
