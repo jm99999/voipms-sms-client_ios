@@ -40,17 +40,19 @@ jobs:
           xcrun simctl list devices available
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | test("iPad"))] | (map(select(.name | test("Pro 13|Air 13"))) + .)[0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-          # Starts in the background while the app is being built.
-          xcrun simctl boot "$udid"
       - name: Build
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: |
-          xcodebuild build-for-testing -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO \
+          # The end of the log shows where it is if it gets stuck.
+          (while sleep 60; do echo "$(date +%T) $(tail -n 1 "$RUNNER_TEMP/build.log" | cut -c1-200)"; done) & trap "kill $!" EXIT
+          xcodebuild build-for-testing -project VoipMsSms.xcodeproj -scheme VoipMsSms \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E "error:|warning:.*VoipMsSms|BUILD"
-      - name: Wait for the simulator
-        timeout-minutes: 10
-        run: xcrun simctl bootstatus "$UDID"
+      - name: Start the simulator
+        # The first start is slow on these machines. Not during the build, which it would hold up.
+        timeout-minutes: 15
+        run: xcrun simctl bootstatus "$UDID" -b
       - name: Screenshots
         timeout-minutes: 8
         run: |
@@ -72,7 +74,6 @@ jobs:
           name: screenshots
           path: ${{ runner.temp }}/shots
       - name: Test
-        if: success() || failure()
         timeout-minutes: 12
         run: |
           xcodebuild test-without-building -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
