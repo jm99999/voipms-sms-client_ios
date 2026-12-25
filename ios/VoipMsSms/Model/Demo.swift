@@ -12,6 +12,8 @@ enum Demo {
 
     static let home = "6145550100"
     static let work = "6145550147"
+    /// One without a name, as they all are at first.
+    static let unnamed = "2165550188"
 
     static func services() -> AppServices {
         let folder = URL.temporaryDirectory.appendingPathComponent("Demo")
@@ -20,7 +22,11 @@ enum Demo {
         let defaults = UserDefaults(suiteName: "voipms.sms.demo")!
         defaults.removePersistentDomain(forName: "voipms.sms.demo")
         var settings = AccountSettings()
-        settings.numbers = [NumberSettings(did: home, place: "Columbus, OH", label: "Home"), NumberSettings(did: work, place: "Columbus, OH", label: "Workshop")]
+        settings.numbers = [
+            NumberSettings(did: home, place: "Columbus, OH", label: "Home"),
+            NumberSettings(did: work, place: "Columbus, OH", label: "Workshop"),
+            NumberSettings(did: unnamed, place: "Cleveland, OH"),
+        ]
         settings.hasHistory = true
         defaults.set(try? JSONEncoder().encode(settings), forKey: "account")
         return AppServices(
@@ -69,6 +75,7 @@ enum Demo {
             try await add(work, "6145550133", unread: true, [(1700, false, "Hi, is the cedar mulch back in stock?"), (95, true, "It is! We're holding six bags for you until Friday.")])
             try await add(work, "6145550144", [(4300, true, "Thanks for fixing the gate so quickly"), (4290, false, "Any time!")])
             try await add(work, "6145550199", [(8700, true, "Wrong number, sorry!")])
+            try await add(unnamed, "6145550111", unread: true, [(22, true, "Is this your Cleveland number?")])
             try await store.setDraft("Happy to help with the", for: ConversationID(did: work, contact: "6145550144"))
 
             let maya = ConversationID(did: home, contact: "6145550122")
@@ -116,7 +123,8 @@ private actor DemoTransport: VoipMsTransport {
         case "getDIDsInfo":
             return Data("""
                 {"status":"success","dids":[{"did":"\(Demo.home)","description":"Columbus, OH","sms_enabled":"1"},
-                {"did":"\(Demo.work)","description":"Columbus, OH","sms_enabled":"1"}]}
+                {"did":"\(Demo.work)","description":"Columbus, OH","sms_enabled":"1"},
+                {"did":"\(Demo.unnamed)","description":"Cleveland, OH","sms_enabled":"1"}]}
                 """.utf8)
         default:
             return Data(#"{"status":"no_sms"}"#.utf8)

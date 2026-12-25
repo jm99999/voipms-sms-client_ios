@@ -406,7 +406,7 @@ final class AppModel {
             await Notifications.post(
                 message,
                 title: contacts.title(for: message.conversationID.contact),
-                subtitle: settings.shownNumbers.count > 1 ? "To \(number(message.conversationID.did)?.title ?? "")" : nil
+                subtitle: settings.shownNumbers.count > 1 ? "To \(number(message.conversationID.did)?.fullTitle ?? "")" : nil
             )
         }
     }

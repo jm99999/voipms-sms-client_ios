@@ -24,15 +24,15 @@ struct NumberTag: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(Style.avatarColor(for: number.did)).frame(width: 7, height: 7)
-            Text(number.title).lineLimit(1)
+            Text(number.fullTitle).lineLimit(1).monospacedDigit()
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.primary)
         .padding(.horizontal, 7)
         .padding(.vertical, 2)
         .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Your number: \(number.title)")
+        .accessibilityLabel("Your number: \(number.fullTitle)")
     }
 }
 

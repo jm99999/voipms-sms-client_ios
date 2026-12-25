@@ -164,9 +164,9 @@ private struct NumberBar: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    button(nil, title: "All", unread: model.unreadCounts.values.reduce(0, +))
+                    button(nil, title: "All Numbers", unread: model.unreadCounts.values.reduce(0, +))
                     ForEach(model.settings.shownNumbers) { number in
-                        button(number.did, title: number.title, unread: model.unreadCounts[number.did] ?? 0)
+                        button(number.did, title: number.title, phone: number.label.isEmpty ? nil : PhoneNumber.formatted(number.did), unread: model.unreadCounts[number.did] ?? 0)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -177,12 +177,16 @@ private struct NumberBar: View {
         }
     }
 
-    private func button(_ did: String?, title: String, unread: Int) -> some View {
+    private func button(_ did: String?, title: String, phone: String? = nil, unread: Int) -> some View {
         let isSelected = model.onlyDID == did
         return Button { model.onlyDID = did } label: {
             HStack(spacing: 6) {
                 if let did { Circle().fill(Style.avatarColor(for: did)).frame(width: 9, height: 9) }
-                Text(title).lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                    if let phone { Text(phone).font(.caption2).monospacedDigit().opacity(0.8) }
+                }
+                .lineLimit(1)
                 if unread > 0 {
                     Text(unread, format: .number)
                         .font(.caption.weight(.semibold))
@@ -196,14 +200,14 @@ private struct NumberBar: View {
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .foregroundStyle(isSelected ? .white : .primary)
             .padding(.horizontal, 14)
-            .frame(minHeight: 36)
+            .frame(minHeight: 42)
             .background(isSelected ? Style.outgoingBubble : Color(uiColor: .tertiarySystemFill), in: Capsule())
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .id(did ?? "")
-        .accessibilityLabel(unread > 0 ? "\(title), \(unread) unread" : title)
+        .accessibilityLabel([title, phone, unread > 0 ? "\(unread) unread" : nil].compactMap(\.self).joined(separator: ", "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

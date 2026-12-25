@@ -14,6 +14,8 @@ nonisolated struct NumberSettings: Codable, Equatable, Identifiable, Sendable {
     var id: String { did }
 
     var title: String { label.isEmpty ? PhoneNumber.formatted(did) : label }
+    /// Always has the phone number in it, so there's no doubt which one is meant.
+    var fullTitle: String { label.isEmpty ? title : "\(label) \(PhoneNumber.formatted(did))" }
     var detail: String {
         [label.isEmpty ? "" : PhoneNumber.formatted(did), place].filter { !$0.isEmpty }.joined(separator: " · ")
     }

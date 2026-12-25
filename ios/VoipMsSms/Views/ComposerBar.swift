@@ -19,14 +19,18 @@ struct ComposerBar: View {
         !isPreparing && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
-    private var prompt: String {
-        // With several numbers, say which one this goes out from.
-        if model.settings.shownNumbers.count > 1, let number = model.number(id.did) { return "Text from \(number.title)" }
-        return "Text message"
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if model.settings.numbers.count > 1, let number = model.number(id.did) {
+                HStack(spacing: 6) {
+                    Text("Sending from").font(.caption).foregroundStyle(.secondary)
+                    NumberTag(number: number)
+                }
+                .padding(.vertical, 4)
+                .padding(.horizontal, 10)
+                .background(.bar, in: Capsule())
+                .frame(maxWidth: .infinity)
+            }
             if isPreparing || !pictures.isEmpty { pictureStrip }
             HStack(alignment: .bottom, spacing: 8) {
                 PhotosPicker(selection: $picked, maxSelectionCount: 3, matching: .images) {
@@ -40,7 +44,7 @@ struct ComposerBar: View {
                 .accessibilityLabel("Add Pictures")
 
                 HStack(alignment: .bottom, spacing: 4) {
-                    TextField(prompt, text: $text, axis: .vertical)
+                    TextField("Text message", text: $text, axis: .vertical)
                         .textFieldStyle(.plain)
                         .lineLimit(1...8)
                         .padding(.leading, 16)

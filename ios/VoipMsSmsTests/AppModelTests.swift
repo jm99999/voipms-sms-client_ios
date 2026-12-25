@@ -222,6 +222,6 @@ private func wait(until condition: () async -> Bool) async throws {
         async let first: Void = model.start()
         async let second: Void = model.start()
         _ = await (first, second)
-        #expect(model.conversations.count == 6)
+        #expect(model.conversations.count == 7)
     }
 }

@@ -35,7 +35,7 @@ struct NewMessageSheet: View {
                     }
                     if model.settings.shownNumbers.count > 1 {
                         Picker("From", selection: $did) {
-                            ForEach(model.settings.shownNumbers) { Text($0.title).tag($0.did) }
+                            ForEach(model.settings.shownNumbers) { Text($0.fullTitle).tag($0.did) }
                         }
                     }
                 }

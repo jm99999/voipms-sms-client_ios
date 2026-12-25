@@ -50,8 +50,8 @@ struct ThreadView: View {
     private var subtitle: String {
         let formatted = PhoneNumber.formatted(id.contact)
         let contact = formatted == title ? nil : formatted
-        let number = model.settings.shownNumbers.count > 1 ? model.number(id.did).map { "via \($0.title)" } : nil
-        return [contact, number].compactMap(\.self).joined(separator: " · ")
+        let number = model.settings.numbers.count > 1 ? model.number(id.did).map { "with your number \($0.fullTitle)" } : nil
+        return [contact, number].compactMap(\.self).joined(separator: " ")
     }
 
     private var transcript: some View {
