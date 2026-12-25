@@ -7,6 +7,9 @@ import VoipMsCore
 enum Demo {
     static var isOn: Bool { UserDefaults.standard.bool(forKey: "demo") }
 
+    /// The screen to start with, for screenshots: `-demoScreen conversation`.
+    static var screen: String { isOn ? UserDefaults.standard.string(forKey: "demoScreen") ?? "" : "" }
+
     static let home = "6145550100"
     static let work = "6145550147"
 
@@ -28,6 +31,7 @@ enum Demo {
             loadCredentials: { Credentials(email: "demo@example.com", password: "") },
             saveCredentials: { _ in },
             usesSystem: false,
+            prepare: fill,
             contacts: ContactDirectory([
                 ContactEntry(name: "Maya Lindqvist", number: "6145550122", label: "mobile"),
                 ContactEntry(name: "Alex Romero", number: "6145550111", label: "mobile"),
@@ -37,8 +41,8 @@ enum Demo {
         )
     }
 
-    /// Fills the database before the model opens it.
-    static func fill(_ services: AppServices) async {
+    private static func fill(_ model: AppModel) async {
+        let services = model.services
         do {
             let store = try MessageStore(url: services.databaseURL)
             var voipID: Int64 = 1000
@@ -71,6 +75,7 @@ enum Demo {
             let link = try services.media.saveSent(OutgoingPicture(data: landscape(), mimeType: "image/jpeg", fileExtension: "jpg"))
             let picture = try await store.insertOutgoing(["This is the view from up there"], media: [link], to: maya)
             try await store.markSent(picture[0].id, voipID: 5000, date: Date(timeIntervalSinceNow: -34 * 60))
+            if screen == "conversation" { model.selection = maya }
         } catch {
             Log.error("Couldn't set up the demo: \(error.localizedDescription)")
         }

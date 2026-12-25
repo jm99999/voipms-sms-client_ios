@@ -11,6 +11,8 @@ struct AppServices {
     var saveCredentials: (Credentials?) throws -> Void
     /// Off for tests and the demo: no permission questions, and contacts that are made up.
     var usesSystem = true
+    /// Runs before the database is opened.
+    var prepare: ((AppModel) async -> Void)?
     var contacts = ContactDirectory()
 
     static func live() -> AppServices {

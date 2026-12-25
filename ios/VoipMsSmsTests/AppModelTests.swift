@@ -173,10 +173,11 @@ private func wait(until condition: () async -> Bool) async throws {
     }
 
     @Test func demoHasSomethingToShow() async {
-        let services = Demo.services()
-        await Demo.fill(services)
-        let model = AppModel(services: services)
-        await model.start()
+        let model = AppModel(services: Demo.services())
+        // Twice at once, like when the app is opened during a background check.
+        async let first: Void = model.start()
+        async let second: Void = model.start()
+        _ = await (first, second)
         #expect(model.conversations.count == 6)
     }
 }

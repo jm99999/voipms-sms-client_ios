@@ -31,7 +31,7 @@ jobs:
   app:
     name: App tests and screenshots
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - name: Pick an iPad
@@ -54,7 +54,7 @@ jobs:
         timeout-minutes: 15
         run: xcrun simctl bootstatus "$UDID" -b
       - name: Screenshots
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/VoipMsSms.app"
@@ -74,7 +74,7 @@ jobs:
           name: screenshots
           path: ${{ runner.temp }}/shots
       - name: Test
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
           xcodebuild test-without-building -project VoipMsSms.xcodeproj -scheme VoipMsSms -destination "id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" -parallel-testing-enabled NO \

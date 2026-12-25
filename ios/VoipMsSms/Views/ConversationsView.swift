@@ -3,8 +3,8 @@ import VoipMsCore
 
 struct ConversationsView: View {
     @Environment(AppModel.self) private var model
-    @State private var isWriting = Demo.isOn && DemoScreen.name == "newMessage"
-    @State private var isShowingSettings = Demo.isOn && DemoScreen.name == "settings"
+    @State private var isWriting = Demo.screen == "newMessage"
+    @State private var isShowingSettings = Demo.screen == "settings"
     @State private var toDelete: Conversation?
 
     var body: some View {
@@ -13,6 +13,7 @@ struct ConversationsView: View {
             List(selection: $model.selection) {
                 ForEach(model.conversations) { conversation in
                     ConversationRow(conversation: conversation)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 60 } // Under the text, not the picture.
                         .tag(conversation.id)
                         .contextMenu { actions(for: conversation) }
                         .swipeActions(edge: .trailing) {
@@ -21,13 +22,14 @@ struct ConversationsView: View {
                         }
                         .swipeActions(edge: .leading) { readButton(for: conversation).tint(.blue) }
                 }
+                .listSectionSeparator(.hidden, edges: .top)
             }
             .listStyle(.plain)
             .overlay { placeholder }
             .refreshable { await model.sync() }
             .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
             .navigationTitle(title)
-            .searchable(text: $model.searchText, placement: .sidebar, prompt: "Names, numbers and messages")
+            .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Names, numbers and messages")
             .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 420)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { menu }

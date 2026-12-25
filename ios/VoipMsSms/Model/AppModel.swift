@@ -79,6 +79,7 @@ final class AppModel {
     @ObservationIgnored private var reloadCount = 0
     /// How many messages the last sync added.
     @ObservationIgnored private var lastAdded = 0
+    @ObservationIgnored private var startTask: Task<Void, Never>?
     @ObservationIgnored private var syncTask: Task<Bool, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var sendTask: Task<Void, Never>?
@@ -104,13 +105,25 @@ final class AppModel {
 
     // MARK: - Starting and stopping
 
+    /// Opens the database and reads the sign-in. iOS can open the app while a background check is starting it,
+    /// so this may be called twice at the same time.
     func start() async {
+        let task = startTask ?? Task {
+            defer { startTask = nil }
+            await performStart()
+        }
+        startTask = task
+        await task.value
+    }
+
+    private func performStart() async {
         switch screen {
         case .loading, .failed: break
         case .signedOut, .ready: return
         }
         do {
             if store == nil {
+                await services.prepare?(self)
                 let store = try MessageStore(url: services.databaseURL)
                 try await store.markAllSendingAsNotSent()
                 self.store = store

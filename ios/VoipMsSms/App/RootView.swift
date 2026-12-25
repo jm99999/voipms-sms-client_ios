@@ -5,7 +5,7 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if Demo.isOn, DemoScreen.name == "signIn" {
+            if Demo.screen == "signIn" {
                 SignInView()
             } else {
                 switch model.screen {
