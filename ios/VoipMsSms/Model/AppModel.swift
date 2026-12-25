@@ -22,6 +22,8 @@ final class AppModel {
     private(set) var screen = Screen.loading
     private(set) var conversations: [Conversation] = []
     private(set) var hasLoadedConversations = false
+    /// Unread messages for each of the shown numbers.
+    private(set) var unreadCounts: [String: Int] = [:]
     private(set) var messages: [Message] = []
     private(set) var hasOlderMessages = false
     private(set) var contacts: ContactDirectory
@@ -50,7 +52,7 @@ final class AppModel {
     }
     var folder = Folder.inbox { didSet { if folder != oldValue { Task { await reload() } } } }
     var searchText = "" { didSet { if searchText != oldValue { Task { await reload() } } } }
-    /// Shows only this number's conversations.
+    /// Shows only this number's conversations. Nil shows those of all numbers, newest first.
     var onlyDID: String? { didSet { if onlyDID != oldValue { Task { await reload() } } } }
 
     var settings: AccountSettings {
@@ -283,17 +285,19 @@ final class AppModel {
                 dids: onlyDID.map { [$0] } ?? shown, archived: folder == .archived, matching: searchText, contactNames: contacts.names
             )
             var messages = if let selection { try await store.messages(in: selection, limit: limit + 1) } else { [Message]() }
-            let unread = try await store.unreadCount(dids: shown)
+            var unread: [String: Int] = [:]
+            for did in shown { unread[did] = try await store.unreadCount(dids: [did]) }
             // Something changed while this was loading, and a newer reload is on its way.
             guard count == reloadCount else { return }
 
             let hasOlder = messages.count > limit
             if hasOlder { messages.removeFirst() }
             if self.conversations != conversations { self.conversations = conversations }
+            if unreadCounts != unread { unreadCounts = unread }
             if self.messages != messages { self.messages = messages }
             if hasOlderMessages != hasOlder { hasOlderMessages = hasOlder }
             hasLoadedConversations = true
-            if services.usesSystem { Notifications.setBadge(unread) }
+            if services.usesSystem { Notifications.setBadge(unread.values.reduce(0, +)) }
         } catch {
             Log.error("Couldn't read messages: \(error.localizedDescription)")
             alert = error.localizedDescription

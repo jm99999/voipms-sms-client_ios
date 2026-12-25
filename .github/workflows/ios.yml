@@ -59,7 +59,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shots"
           xcrun simctl install "$UDID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/VoipMsSms.app"
           id=com.jm99999.voipms-sms
-          for screen in conversation newMessage settings signIn; do
+          for screen in conversation number newMessage settings signIn; do
             xcrun simctl launch --terminate-running-process "$UDID" $id -demo YES -demoScreen $screen
             sleep 12
             xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/$screen.png"

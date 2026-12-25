@@ -26,6 +26,9 @@ struct ConversationsView: View {
             }
             .listStyle(.plain)
             .overlay { placeholder }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                if model.settings.shownNumbers.count > 1 { NumberBar() }
+            }
             .refreshable { await model.sync() }
             .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
             .navigationTitle(title)
@@ -66,8 +69,7 @@ struct ConversationsView: View {
     }
 
     private var title: String {
-        if let did = model.onlyDID, let number = model.number(did) { return number.title }
-        return model.folder.rawValue
+        model.folder.rawValue
     }
 
     private var menu: some View {
@@ -76,14 +78,6 @@ struct ConversationsView: View {
             Picker("Show", selection: $model.folder) {
                 Label("Messages", systemImage: "tray").tag(AppModel.Folder.inbox)
                 Label("Archived", systemImage: "archivebox").tag(AppModel.Folder.archived)
-            }
-            if model.settings.shownNumbers.count > 1 {
-                Picker("Number", selection: $model.onlyDID) {
-                    Text("All Numbers").tag(String?.none)
-                    ForEach(model.settings.shownNumbers) { number in
-                        Label(number.title, systemImage: "phone").tag(Optional(number.did))
-                    }
-                }
             }
             Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
                 .keyboardShortcut(",")
@@ -159,6 +153,58 @@ struct ConversationsView: View {
             .padding(12)
             .background(.bar)
         }
+    }
+}
+
+/// Switches between the conversations of all numbers and those of one.
+private struct NumberBar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    button(nil, title: "All", unread: model.unreadCounts.values.reduce(0, +))
+                    ForEach(model.settings.shownNumbers) { number in
+                        button(number.did, title: number.title, unread: model.unreadCounts[number.did] ?? 0)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+            }
+            .scrollIndicators(.hidden)
+            .onChange(of: model.onlyDID) { _, did in withAnimation { proxy.scrollTo(did ?? "") } }
+        }
+    }
+
+    private func button(_ did: String?, title: String, unread: Int) -> some View {
+        let isSelected = model.onlyDID == did
+        return Button { model.onlyDID = did } label: {
+            HStack(spacing: 6) {
+                if let did { Circle().fill(Style.avatarColor(for: did)).frame(width: 9, height: 9) }
+                Text(title).lineLimit(1)
+                if unread > 0 {
+                    Text(unread, format: .number)
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(isSelected ? Style.outgoingBubble : .white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background(isSelected ? .white : Style.outgoingBubble, in: Capsule())
+                }
+            }
+            .font(.subheadline.weight(isSelected ? .semibold : .regular))
+            .foregroundStyle(isSelected ? .white : .primary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(isSelected ? Style.outgoingBubble : Color(uiColor: .tertiarySystemFill), in: Capsule())
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .id(did ?? "")
+        .accessibilityLabel(unread > 0 ? "\(title), \(unread) unread" : title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

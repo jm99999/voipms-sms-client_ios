@@ -157,6 +157,7 @@ private func wait(until condition: () async -> Bool) async throws {
         await server.add(4, "To one that isn't on the account", did: "6145550109")
         #expect(await model.sync())
         #expect(Set(model.conversations.map(\.id.did)) == ["6145550100", "6145550102"])
+        #expect(model.unreadCounts == ["6145550100": 1, "6145550102": 1])
 
         let second = ConversationID(did: "6145550102", contact: "6145550111")
         model.onlyDID = "6145550102"

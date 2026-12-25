@@ -76,6 +76,10 @@ enum Demo {
             let picture = try await store.insertOutgoing(["This is the view from up there"], media: [link], to: maya)
             try await store.markSent(picture[0].id, voipID: 5000, date: Date(timeIntervalSinceNow: -34 * 60))
             if screen == "conversation" { model.selection = maya }
+            if screen == "number" {
+                model.onlyDID = work
+                model.selection = ConversationID(did: work, contact: "6145550133")
+            }
         } catch {
             Log.error("Couldn't set up the demo: \(error.localizedDescription)")
         }
