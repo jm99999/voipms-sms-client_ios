@@ -26,12 +26,14 @@ struct ConversationsView: View {
             }
             .listStyle(.plain)
             .overlay { placeholder }
-            .safeAreaBar(edge: .top, spacing: 0) {
-                if model.settings.shownNumbers.count > 1 { NumberBar() }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if model.settings.shownNumbers.count > 1 { NumberBar().background(.bar) }
             }
             .refreshable { await model.sync() }
             .safeAreaInset(edge: .bottom, spacing: 0) { statusBar }
-            .navigationTitle(title)
+            .navigationTitle(model.folder.rawValue)
+            .navigationSubtitle(subtitle)
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Names, numbers and messages")
             .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: 420)
             .toolbar {
@@ -68,8 +70,9 @@ struct ConversationsView: View {
         }
     }
 
-    private var title: String {
-        model.folder.rawValue
+    private var subtitle: String {
+        guard model.settings.shownNumbers.count > 1 else { return "" }
+        return model.onlyDID.flatMap(model.number)?.fullTitle ?? "All numbers"
     }
 
     private var menu: some View {
@@ -161,19 +164,32 @@ private struct NumberBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    button(nil, title: "All Numbers", unread: model.unreadCounts.values.reduce(0, +))
-                    ForEach(model.settings.shownNumbers) { number in
-                        button(number.did, title: number.title, phone: number.label.isEmpty ? nil : PhoneNumber.formatted(number.did), unread: model.unreadCounts[number.did] ?? 0)
-                    }
+        // All in view as long as that leaves enough room for the conversations.
+        if model.settings.shownNumbers.count <= 7 {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 2) { buttons }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) { buttons }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
+                .scrollIndicators(.hidden)
+                .onChange(of: model.onlyDID, initial: true) { _, did in withAnimation { proxy.scrollTo(did ?? "") } }
             }
-            .scrollIndicators(.hidden)
-            .onChange(of: model.onlyDID) { _, did in withAnimation { proxy.scrollTo(did ?? "") } }
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        button(nil, title: "All Numbers", unread: model.unreadCounts.values.reduce(0, +))
+        ForEach(model.settings.shownNumbers) { number in
+            button(
+                number.did, title: number.title, phone: number.label.isEmpty ? nil : PhoneNumber.formatted(number.did),
+                unread: model.unreadCounts[number.did] ?? 0
+            )
         }
     }
 
@@ -187,6 +203,8 @@ private struct NumberBar: View {
                     if let phone { Text(phone).font(.caption2).monospacedDigit().opacity(0.8) }
                 }
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
                 if unread > 0 {
                     Text(unread, format: .number)
                         .font(.caption.weight(.semibold))
@@ -199,7 +217,7 @@ private struct NumberBar: View {
             }
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .foregroundStyle(isSelected ? .white : .primary)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .frame(minHeight: 42)
             .background(isSelected ? Style.outgoingBubble : Color(uiColor: .tertiarySystemFill), in: Capsule())
             .frame(minHeight: 44)
