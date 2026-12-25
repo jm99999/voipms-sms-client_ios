@@ -1,53 +1,93 @@
-# VoIP.ms SMS #
+# VoIP.ms SMS for iPad
 
-[![Android CI (primary)](https://github.com/michaelkourlas/voipms-sms-client/actions/workflows/android-primary.yml/badge.svg)](https://github.com/michaelkourlas/voipms-sms-client/actions/workflows/android-primary.yml) [![Android CI (F-Droid)](https://github.com/michaelkourlas/voipms-sms-client/actions/workflows/android-fdroid.yml/badge.svg)](https://github.com/michaelkourlas/voipms-sms-client/actions/workflows/android-fdroid.yml)
+Read and send the texts of your [VoIP.ms](https://voip.ms) phone numbers on an iPad.
 
-## iPad and iPhone ##
+This is a native SwiftUI port of [VoIP.ms SMS](https://github.com/michaelkourlas/voipms-sms-client), the Android
+app by Michael Kourlas. It is an unofficial project, not affiliated with VoIP.ms.
 
-This fork adds a version for iPad and iPhone. See [ios/README.md](ios/README.md).
+<p align="center">
+  <img src="ios/docs/all-numbers.png" width="410" alt="Conversations of all numbers beside an open conversation">
+  <img src="ios/docs/one-number.png" width="410" alt="The conversations of one number">
+</p>
+<p align="center"><sub>All numbers together, and just one of them. The people and messages are made up.</sub></p>
 
-## Overview ##
+## Status
 
-VoIP.ms SMS is an Android messaging app for VoIP.ms that seeks to replicate the aesthetic of [Google's official SMS app](https://play.google.com/store/apps/details?id=com.google.android.apps.messaging).
+This is a first version that is still being tested. It needs iPadOS 26. It is also built for iPhones with
+iOS 26, but hasn't been tried on one yet.
 
-[<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
-    alt="Get it on Google Play"
-    height="50">](https://play.google.com/store/apps/details?id=net.kourlas.voipms_sms)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-    alt="Get it on F-Droid"
-    height="50">](https://f-droid.org/packages/net.kourlas.voipms_sms)
+## Features
 
-## Features ##
+- **All your numbers in one place.** See the conversations of every number, newest first, or tap a number to see
+  only its own. Each conversation shows which of your numbers it belongs to, and replies go out from that one.
+- **Texts and pictures.** Texts longer than 160 characters are split into several, like in the Android app.
+- **Names** from your contacts for the people you text, and names of your own for your numbers.
+- **Search, archive, drafts** and unread marks.
+- **Notifications** when new messages are found, for the numbers you choose.
+- **Backups** that are interchangeable with the Android app: either one can import the other's export.
+- **Keyboard:** Return sends, Shift-Return starts a new line, Command-N starts a new message.
 
-* Material design
-* Push notifications (if using the Google Play version of the app)
-* Synchronization with device contacts
-* Message search
-* Comprehensive support for synchronization with VoIP.ms
-* Completely free
+### What to expect from notifications
 
-## Rationale ##
+There is no push server, so messages don't arrive instantly while the app is in the background:
 
-A number of people use VoIP.ms as a cheaper alternative to subscribing to a voice plan for their mobile devices.
+| The app is | It checks for messages |
+| --- | --- |
+| Open | Every 20 seconds |
+| In the background | When iOS allows it: at the soonest every 15 minutes, sometimes only every few hours |
+| Closed in the app switcher | Not until you open it again |
 
-Unfortunately, this can make sending text messages rather difficult, as the [VoIP.ms SMS Message Center](https://voip.ms/m/sms.php) is clearly built as a diagnostic tool for use in desktop browsers, not as an easy way to send and receive messages on a mobile device.
+*Settings > Recent checks* shows when iOS let it check.
 
-VoIP.ms does provide a [mobile version](https://sms.voip.ms/) of this interface with an improved UI, but it still lacks important features that are only possible with a dedicated app.
+## Installing
 
-## Installation ##
+Every change is built on GitHub as an unsigned `.ipa`, so you don't need a Mac:
 
-The Google Play version of the app uses closed-source Firebase libraries to
-support push notifications. The F-Droid version of the application is completely
-open source.
+1. Sign in to GitHub and open the newest successful **iPad app** run under [Actions](../../actions/workflows/ios.yml).
+2. Download **VoipMsSms-unsigned** at the bottom of the page and unzip it.
+3. Sign the `.ipa` with your own certificate and install it. You can change the bundle ID, and no special
+   entitlements are needed.
 
-The Google Play version of the app can be downloaded from the [Releases section](https://github.com/michaelkourlas/voipms-sms-client/releases) of the GitHub repository.
+With a Mac, open `ios/VoipMsSms.xcodeproj` in Xcode 26, choose your team under *Signing & Capabilities*, and run it.
 
-## Documentation ##
+## Setting it up
 
-The app's documentation is available in the [HELP.md file](https://github.com/michaelkourlas/voipms-sms-client/blob/master/HELP.md).
+1. Open the [API settings at VoIP.ms](https://voip.ms/m/api.php) and turn on API access.
+2. Set an API password there. Make it long, and different from your account password.
+3. Add `0.0.0.0` to the allowed IP addresses, so the app works from any network. This allows every address, so
+   the API password is then all that protects your account.
+4. Make sure SMS is turned on for your numbers, under *DID Numbers > Manage DIDs*.
+5. Sign in to the app with your account e-mail and the API password. Your numbers appear by themselves, with the
+   messages of the last 30 days. You can choose an earlier date in the settings.
 
-## License ##
+VoIP.ms limits how many texts an account can send through its API, by default to 100 a day. Its support can raise
+that.
 
-VoIP.ms SMS is licensed under the [Apache License 2.0](http://www.apache.org/licenses/LICENSE-2.0).
+## Privacy
 
-Google Play and the Google Play logo are trademarks of Google LLC.
+Messages are stored on the device, and the API password in its keychain. The app talks to voip.ms and to the
+servers that hold the pictures people send you; loading those automatically can be turned off. Contacts never leave
+the device. *Settings > Log* has times and errors, but no messages, names or phone numbers.
+
+Deleting something in the app deletes it on the device only. VoIP.ms keeps its copy.
+
+## Development
+
+| Folder | |
+| --- | --- |
+| `ios/Core` | The VoIP.ms API, the database and syncing. Has no UI, and also builds on Linux |
+| `ios/VoipMsSms` | The app |
+| `ios/VoipMsSmsTests` | Tests of the app against a made-up server |
+| Everything else | The Android app, unchanged. See its [README](README-Android.md) |
+
+```bash
+swift test --package-path ios/Core
+```
+
+Start the app with the arguments `-demo YES` to use it with made-up messages. Nothing is sent then, and your
+account isn't touched. The screenshots are made this way.
+
+## Licence
+
+[Apache License 2.0](LICENSE), like the Android app this is based on. Parts of the interface and the background
+checks are adapted from SwiftGMessages by Max Weinbach (MIT License). See [third-party code](ios/THIRD-PARTY.md).
