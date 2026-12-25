@@ -205,22 +205,26 @@ private struct NumberBar: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                if unread > 0 {
-                    Text(unread, format: .number)
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(isSelected ? Style.outgoingBubble : .white)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(isSelected ? .white : Style.outgoingBubble, in: Capsule())
-                }
             }
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .foregroundStyle(isSelected ? .white : .primary)
             .padding(.horizontal, 12)
             .frame(minHeight: 42)
             .background(isSelected ? Style.outgoingBubble : Color(uiColor: .tertiarySystemFill), in: Capsule())
-            .frame(minHeight: 44)
+            .overlay(alignment: .topTrailing) {
+                // On the corner, so there's always room for a whole phone number.
+                if unread > 0 {
+                    Text(unread, format: .number)
+                        .font(.caption2.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5)
+                        .frame(minWidth: 18, minHeight: 18)
+                        .background(.red, in: Capsule())
+                        .offset(x: 3, y: -4)
+                }
+            }
+            .frame(minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
