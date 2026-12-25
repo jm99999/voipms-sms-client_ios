@@ -2,10 +2,10 @@
 
 ## VoIP.ms SMS for Android
 
-This app is a port of [VoIP.ms SMS](https://github.com/michaelkourlas/voipms-sms-client) by Michael Kourlas
+This app is based on [VoIP.ms SMS](https://github.com/michaelkourlas/voipms-sms-client) by Michael Kourlas
 and contributors, licensed under the Apache License 2.0 (see `LICENSE` in the root of this repository). The
 database layout, the way messages are synchronized and the app icon come from there. The Swift code was
-written for this port.
+written for this app.
 
 ## SwiftGMessages
 
