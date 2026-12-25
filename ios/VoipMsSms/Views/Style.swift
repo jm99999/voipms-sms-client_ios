@@ -17,6 +17,25 @@ enum Style {
     }
 }
 
+/// Says which of the user's numbers a conversation belongs to.
+struct NumberTag: View {
+    let number: NumberSettings
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(Style.avatarColor(for: number.did)).frame(width: 7, height: 7)
+            Text(number.title).lineLimit(1)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Your number: \(number.title)")
+    }
+}
+
 struct AvatarView: View {
     let title: String
     let number: String

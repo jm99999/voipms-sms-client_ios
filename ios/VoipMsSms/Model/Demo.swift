@@ -20,7 +20,7 @@ enum Demo {
         let defaults = UserDefaults(suiteName: "voipms.sms.demo")!
         defaults.removePersistentDomain(forName: "voipms.sms.demo")
         var settings = AccountSettings()
-        settings.numbers = [NumberSettings(did: home, name: "Home"), NumberSettings(did: work, name: "Workshop")]
+        settings.numbers = [NumberSettings(did: home, place: "Columbus, OH", label: "Home"), NumberSettings(did: work, place: "Columbus, OH", label: "Workshop")]
         settings.hasHistory = true
         defaults.set(try? JSONEncoder().encode(settings), forKey: "account")
         return AppServices(
@@ -111,8 +111,8 @@ private actor DemoTransport: VoipMsTransport {
             return Data(#"{"status":"success","sms":\#(nextID),"mms":\#(nextID)}"#.utf8)
         case "getDIDsInfo":
             return Data("""
-                {"status":"success","dids":[{"did":"\(Demo.home)","description":"Home","sms_enabled":"1"},
-                {"did":"\(Demo.work)","description":"Workshop","sms_enabled":"1"}]}
+                {"status":"success","dids":[{"did":"\(Demo.home)","description":"Columbus, OH","sms_enabled":"1"},
+                {"did":"\(Demo.work)","description":"Columbus, OH","sms_enabled":"1"}]}
                 """.utf8)
         default:
             return Data(#"{"status":"no_sms"}"#.utf8)

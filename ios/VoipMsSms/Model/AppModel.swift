@@ -103,6 +103,12 @@ final class AppModel {
 
     func number(_ did: String) -> NumberSettings? { settings.numbers.first { $0.did == did } }
 
+    /// The number being looked at, or else the one used last.
+    var numberForNewMessages: String? {
+        let shown = settings.shownNumbers.map(\.did)
+        return [onlyDID, selection?.did, settings.lastUsedDID].compactMap(\.self).first(where: shown.contains) ?? shown.first
+    }
+
     // MARK: - Starting and stopping
 
     /// Opens the database and reads the sign-in. iOS can open the app while a background check is starting it,

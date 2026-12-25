@@ -31,7 +31,7 @@ struct SettingsView: View {
                         NavigationLink {
                             NumberSettingsView(did: number.did)
                         } label: {
-                            LabeledContent(number.title, value: number.name.isEmpty ? "" : PhoneNumber.formatted(number.did))
+                            LabeledContent(number.title, value: number.detail)
                         }
                     }
                     Button("Update from VoIP.ms") {
@@ -180,18 +180,26 @@ private struct NumberSettingsView: View {
         Form {
             if let number = model.number(did) {
                 Section {
+                    TextField("Name, such as Home or Work", text: binding(number, \.label))
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("Name")
+                } footer: {
+                    Text("Shown with its conversations and notifications. Only on this device.")
+                }
+                Section {
                     Toggle("Download messages", isOn: binding(number, \.downloadsMessages))
                     Toggle("Show conversations", isOn: binding(number, \.showsConversations))
                     Toggle("Notifications", isOn: binding(number, \.notifies))
                 } header: {
-                    Text(PhoneNumber.formatted(did))
+                    Text([PhoneNumber.formatted(did), number.place].filter { !$0.isEmpty }.joined(separator: " · "))
                 }
             }
         }
         .navigationTitle(model.number(did)?.title ?? "")
     }
 
-    private func binding(_ number: NumberSettings, _ key: WritableKeyPath<NumberSettings, Bool>) -> Binding<Bool> {
+    private func binding<Value>(_ number: NumberSettings, _ key: WritableKeyPath<NumberSettings, Value>) -> Binding<Value> {
         Binding { number[keyPath: key] } set: { value in
             var number = number
             number[keyPath: key] = value

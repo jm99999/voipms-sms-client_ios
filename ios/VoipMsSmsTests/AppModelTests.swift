@@ -9,6 +9,7 @@ private actor FakeVoipMs: VoipMsTransport {
     var sendAnswers: [Result<String, VoipMsError>] = []
     var syncError: VoipMsError?
     private(set) var sent: [String] = []
+    private(set) var sentFrom: [String] = []
 
     func add(_ id: Int, _ text: String, incoming: Bool = true, did: String = "6145550100", date: Date = .now) {
         let formatter = DateFormatter()
@@ -26,12 +27,13 @@ private actor FakeVoipMs: VoipMsTransport {
         switch values["method"] {
         case "getDIDsInfo":
             guard values["api_password"] == "right" else { return Data(#"{"status":"invalid_credentials"}"#.utf8) }
-            return Data(#"{"status":"success","dids":[{"did":"6145550100","description":"Home","sms_enabled":"1"},{"did":"6145550101","sms_enabled":"0"}]}"#.utf8)
+            return Data(#"{"status":"success","dids":[{"did":"6145550100","description":"Columbus, OH","sms_enabled":"1"},{"did":"6145550101","description":"Columbus, OH","sms_enabled":"0"},{"did":"6145550102","description":"Columbus, OH","sms_enabled":"1"}]}"#.utf8)
         case "getMMS":
             if let syncError { throw syncError }
             return Data((rows.isEmpty ? #"{"status":"no_sms"}"# : #"{"status":"success","sms":[\#(rows.joined(separator: ","))]}"#).utf8)
         default:
             sent.append(values["message"] ?? "")
+            sentFrom.append(values["did"] ?? "")
             return Data(try sendAnswers.removeFirst().get().utf8)
         }
     }
@@ -82,7 +84,9 @@ private func wait(until condition: () async -> Bool) async throws {
 
         try await model.signIn(email: " a@example.com ", password: "right")
         #expect(model.screen == .ready)
-        #expect(model.settings.numbers.map(\.did) == ["6145550100"])
+        // The ones that can text, told apart even though they're in the same city.
+        #expect(model.settings.numbers.map(\.did) == ["6145550100", "6145550102"])
+        #expect(Set(model.settings.numbers.map(\.title)).count == 2)
         try await wait { model.settings.hasHistory }
         try await wait { model.conversations.map(\.unreadCount) == [0] }
 
@@ -138,6 +142,45 @@ private func wait(until condition: () async -> Bool) async throws {
         try await Task.sleep(for: .milliseconds(200))
         #expect(await server.sent == ["Hello"])
         #expect(model.messages.count == 1)
+    }
+
+    @Test func conversationsOfSeveralNumbersStayApart() async throws {
+        let server = FakeVoipMs()
+        await server.answerSends(.success(#"{"status":"success","sms":50}"#))
+        let model = await makeModel(server)
+        model.settings.numbers = ["6145550100", "6145550102", "6145550103"].map { NumberSettings(did: $0) }
+        model.settings.numbers[2].showsConversations = false
+        // The same person texts all of them.
+        await server.add(1, "To the first")
+        await server.add(2, "To the second", did: "6145550102")
+        await server.add(3, "To the hidden one", did: "6145550103")
+        await server.add(4, "To one that isn't on the account", did: "6145550109")
+        #expect(await model.sync())
+        #expect(Set(model.conversations.map(\.id.did)) == ["6145550100", "6145550102"])
+
+        let second = ConversationID(did: "6145550102", contact: "6145550111")
+        model.onlyDID = "6145550102"
+        try await wait { model.conversations.map(\.id) == [second] }
+        #expect(model.numberForNewMessages == "6145550102")
+        model.selection = second
+        try await wait { model.messages.map(\.text) == ["To the second"] }
+        #expect(model.send("Reply", to: second))
+        try await wait { model.messages.last?.status == .sent }
+        #expect(await server.sentFrom == ["6145550102"])
+
+        model.selection = alex
+        try await wait { model.messages.map(\.text) == ["To the first"] }
+    }
+
+    @Test func aNumbersNameSurvivesAnUpdate() {
+        var settings = AccountSettings()
+        settings.numbers = [NumberSettings(did: "6145550100", label: "Home", notifies: false)]
+        settings.update(with: [
+            AccountNumber(did: "6145550100", description: "Columbus, OH", isSMSEnabled: true),
+            AccountNumber(did: "6145550102", description: "Columbus, OH", isSMSEnabled: true),
+        ])
+        #expect(settings.numbers.map(\.title) == ["Home", "(614) 555-0102"])
+        #expect(settings.numbers.map(\.notifies) == [false, true])
     }
 
     @Test func draftsComeBack() async throws {

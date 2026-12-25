@@ -19,6 +19,12 @@ struct ComposerBar: View {
         !isPreparing && (!pictures.isEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
+    private var prompt: String {
+        // With several numbers, say which one this goes out from.
+        if model.settings.shownNumbers.count > 1, let number = model.number(id.did) { return "Text from \(number.title)" }
+        return "Text message"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if isPreparing || !pictures.isEmpty { pictureStrip }
@@ -34,7 +40,7 @@ struct ComposerBar: View {
                 .accessibilityLabel("Add Pictures")
 
                 HStack(alignment: .bottom, spacing: 4) {
-                    TextField(pictures.isEmpty ? "Text message" : "Add a message", text: $text, axis: .vertical)
+                    TextField(prompt, text: $text, axis: .vertical)
                         .textFieldStyle(.plain)
                         .lineLimit(1...8)
                         .padding(.leading, 16)

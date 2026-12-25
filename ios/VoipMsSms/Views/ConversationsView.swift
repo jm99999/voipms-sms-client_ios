@@ -80,7 +80,9 @@ struct ConversationsView: View {
             if model.settings.shownNumbers.count > 1 {
                 Picker("Number", selection: $model.onlyDID) {
                     Text("All Numbers").tag(String?.none)
-                    ForEach(model.settings.shownNumbers) { Text($0.title).tag(Optional($0.did)) }
+                    ForEach(model.settings.shownNumbers) { number in
+                        Label(number.title, systemImage: "phone").tag(Optional(number.did))
+                    }
                 }
             }
             Button("Settings", systemImage: "gearshape") { isShowingSettings = true }
@@ -191,12 +193,7 @@ private struct ConversationRow: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                 if model.settings.shownNumbers.count > 1, model.onlyDID == nil, let number = model.number(conversation.id.did) {
-                    Text(number.title)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: Capsule())
+                    NumberTag(number: number)
                 }
             }
         }

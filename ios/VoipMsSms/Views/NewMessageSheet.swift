@@ -64,7 +64,7 @@ struct NewMessageSheet: View {
             }
         }
         .onAppear {
-            did = model.onlyDID ?? model.selection?.did ?? model.settings.shownNumbers.first?.did ?? ""
+            did = model.numberForNewMessages ?? ""
             isFocused = true
         }
     }
@@ -85,6 +85,7 @@ struct NewMessageSheet: View {
 
     private func open(_ number: String) {
         guard !did.isEmpty else { return }
+        model.settings.lastUsedDID = did
         model.open(ConversationID(did: did, contact: number))
         dismiss()
     }

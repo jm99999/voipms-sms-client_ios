@@ -9,7 +9,8 @@ Needs iPadOS or iOS 26.
 
 - Conversations beside the open thread, search, archive, drafts, unread marks, names from your contacts
 - Sends texts and pictures; long texts are split into several, like in the Android app
-- Several numbers: filter by number, and choose per number whether to download, show and notify
+- Several numbers: name them, see and filter by them in the list, reply from the one that was texted, and choose
+  for each whether to download, show and notify
 - Checks for new messages every 20 seconds while it's open, and now and then in the background
 - Exports and imports the same database file as the Android app, in both directions
 - Everything stays on the device; it talks only to voip.ms, plus the servers that hold pictures sent to you
